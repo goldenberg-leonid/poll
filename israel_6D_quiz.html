@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Израильский полит-опрос — 6 осей, моментальный результат</title>
+<style>
+  :root{
+    --bg:#0b0c10; --panel:#151820; --ink:#e6e7eb; --muted:#a7adbb; --accent:#6ea8fe; --accent2:#6ef7c8; --warn:#ffb86b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif}
+  a{color:var(--accent)}
+  .wrap{max-width:920px;margin:0 auto;padding:24px}
+  header{margin-bottom:8px}
+  h1{font-size:22px;margin:0 0 8px}
+  .card{background:var(--panel);border:1px solid #232736;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .pill{background:#222838;border:1px solid #2c3347;border-radius:999px;padding:6px 12px;color:var(--muted);font-size:13px}
+  .qtext{font-size:16px;line-height:1.45}
+  .likert{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .likert button{flex:1;min-width:42px;padding:10px 8px;border-radius:10px;border:1px solid #2c3347;background:#1b2030;color:#dfe3ee;cursor:pointer}
+  .likert button.sel{background:var(--accent);color:#09101e;border-color:transparent;font-weight:600}
+  .progress{height:8px;background:#21293a;border-radius:999px;overflow:hidden}
+  .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+  .controls{display:flex;gap:12px;justify-content:space-between;margin-top:6px}
+  .btn{border:1px solid #2c3347;background:#1b2030;color:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
+  .btn[disabled]{opacity:.3;cursor:not-allowed}
+  .muted{color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .axisbar{background:#1b2030;border:1px solid #2c3347;border-radius:10px;position:relative;height:28px;overflow:hidden}
+  .axisbar .fill{position:absolute;top:0;left:0;bottom:0;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+  .axisbar .label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#0c1220;font-weight:700}
+  .tag{display:inline-block;margin-right:8px;margin-bottom:8px;padding:6px 10px;border-radius:999px;border:1px solid #2c3347;background:#1b2030;color:#cfd6e6;font-size:12px}
+  .kicker{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:12px;margin-bottom:6px}
+  .party{display:flex;align-items:center;justify-content:space-between;border:1px solid #2c3347;background:#121620;border-radius:12px;padding:10px 12px}
+  .pct{font-variant-numeric:tabular-nums}
+  .note{font-size:12px;color:#97a1b6}
+  .sticky{position:sticky;top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card">
+    <h1>Тест политических координат Израиля — 6D</h1>
+    <div class="muted">Без заголовков и лозунгов — только устойчивые политики и идеи. 72 утверждения. Ответьте по шкале 1–7.</div>
+    <div class="progress" aria-label="Прогресс"><div class="bar" id="progBar"></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <div class="muted"><span id="count">0</span>/72</div>
+      <div class="muted">1 — «совсем не согласен», 7 — «полностью согласен»</div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section id="quizCol" class="card">
+      <div id="qContainer"></div>
+      <div class="controls">
+        <button class="btn" id="prevBtn">← Назад</button>
+        <div class="muted">Раздел <span id="secIdx">1</span> из 6</div>
+        <button class="btn" id="nextBtn">Далее →</button>
+      </div>
+    </section>
+    <aside class="card sticky" id="aside">
+      <div class="kicker">Результат</div>
+      <div id="preResult" class="muted">Заполните все 72 утверждения — и получите профиль + ближайшие партии сразу здесь.</div>
+      <div id="result" style="display:none">
+        <h3 style="margin:6px 0 8px">Ваш профиль</h3>
+        <div id="axisBars"></div>
+        <div class="card" style="margin:14px 0">
+          <div class="kicker">Краткое описание</div>
+          <div id="summary"></div>
+        </div>
+        <div class="card" style="margin:14px 0">
+          <div class="kicker">Ближайшие партии (ориентиры)</div>
+          <div id="partyList"></div>
+          <div class="note" style="margin-top:8px">Это черновая калибровка v0.1 по устойчивым позициям партий; точность растёт на данных.</div>
+        </div>
+        <div class="card" style="margin:14px 0">
+          <div class="kicker">2D‑координаты</div>
+          <div id="xyOut" class="muted"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="card">
+    <div class="muted">Конфиденциальность: расчёт идёт локально в браузере, данные никуда не отправляются.</div>
+  </footer>
+</div>
+
+<script>
+// ---------- Data ----------
+const axes = [
+  {code:'SEC', name:'Безопасность/границы', pos:'жёсткое сдерживание', neg:'компромисс/дипломатия'},
+  {code:'REL', name:'Религия‑государство',  pos:'галахичность в публичной сфере', neg:'строгая светскость'},
+  {code:'JUD', name:'Судебная власть',      pos:'суверенитет кнессета', neg:'сильный суд/контрвес'},
+  {code:'ECO', name:'Экономика',            pos:'рынок/дерегуляция', neg:'перераспределение/госсектор'},
+  {code:'CIV', name:'Гражд. свободы',       pos:'порядок/безопасность', neg:'индивидуальные свободы'},
+  {code:'INT', name:'Интеграция/служба',    pos:'исключения/автономии', neg:'полная интеграция/всеобщая служба'},
+];
+
+const Q = [
+  // SEC 12
+  {a:'SEC', id:'SEC01', r:0, t:'Израиль должен сохранять военный контроль над Иорданской долиной на неопределённый срок.'},
+  {a:'SEC', id:'SEC02', r:1, t:'Заморозка или сокращение поселенческой активности — приемлемая цена за стратегические соглашения.'},
+  {a:'SEC', id:'SEC03', r:0, t:'Долгосрочная безопасность достигается прежде всего силой, а не международными гарантиями.'},
+  {a:'SEC', id:'SEC04', r:1, t:'Переговоры с враждебными де‑факто субъектами допустимы, если уменьшают риск войны.'},
+  {a:'SEC', id:'SEC05', r:0, t:'Аннексия ключевых районов за Зелёной линией — легитимный акт суверенитета.'},
+  {a:'SEC', id:'SEC06', r:1, t:'Одностороннее сокращение присутствия за Зелёной линией возможно даже без финального соглашения.'},
+  {a:'SEC', id:'SEC07', r:0, t:'Масштабные операции оправданы, даже если ухудшают международную позицию Израиля.'},
+  {a:'SEC', id:'SEC08', r:1, t:'Экономические стимулы и занятость эффективнее блокад как инструмент влияния на соседей.'},
+  {a:'SEC', id:'SEC09', r:0, t:'Усиление правил применения силы и полномочий армии — необходимая цена сдерживания.'},
+  {a:'SEC', id:'SEC10', r:1, t:'Сделки по заложникам с временным прекращением огня обычно оправданы.'},
+  {a:'SEC', id:'SEC11', r:1, t:'Военные цели следует подстраивать под рамки союзников, прежде всего США.'},
+  {a:'SEC', id:'SEC12', r:1, t:'Приоритет — устойчивая, признанная граница, даже если она болезненна для обеих сторон.'},
+  // REL 12
+  {a:'REL', id:'REL01', r:1, t:'Гражданский брак должен быть доступен всем в Израиле.'},
+  {a:'REL', id:'REL02', r:1, t:'Муниципалитеты вправе разрешать общественный транспорт в шаббат.'},
+  {a:'REL', id:'REL03', r:0, t:'Государство обязано финансировать релобразование без обязательного «ядра» светских предметов.'},
+  {a:'REL', id:'REL04', r:1, t:'Кошерная сертификация должна быть конкурентной, без монополий.'},
+  {a:'REL', id:'REL05', r:1, t:'«Критерий внука» в Законе о возвращении сохранять.'},
+  {a:'REL', id:'REL06', r:0, t:'Сохранение общенационального статус‑кво по шаббату важнее муниципальной автономии.'},
+  {a:'REL', id:'REL07', r:0, t:'Гиюр должен оставаться централизованным в раввинатских судах.'},
+  {a:'REL', id:'REL08', r:1, t:'Светские суды не должны опираться на религиозные нормы.'},
+  {a:'REL', id:'REL09', r:0, t:'Разделение по полу в публичном пространстве допустимо при локальном общественном запросе.'},
+  {a:'REL', id:'REL10', r:1, t:'Праздничный календарь и кашрут — достаточно «еврейское ядро», дальнейшее регулирование не нужно.'},
+  {a:'REL', id:'REL11', r:0, t:'Финансирование ешив без увязки с рынком труда — оправдано для сохранения традиции.'},
+  {a:'REL', id:'REL12', r:1, t:'Услуги государства должны быть равнодоступны на иврите и арабском.'},
+  // JUD 12
+  {a:'JUD', id:'JUD01', r:1, t:'Суд вправе пересматривать даже Основные законы при нарушении базовых прав.'},
+  {a:'JUD', id:'JUD02', r:0, t:'Кнессету нужно право простого override решений БАГАЦ большинством 61.'},
+  {a:'JUD', id:'JUD03', r:0, t:'Доктрину «неразумности» следует законодательно ограничить.'},
+  {a:'JUD', id:'JUD04', r:1, t:'Баланс при назначении судей должен оставаться между политиками и профессионалами.'},
+  {a:'JUD', id:'JUD05', r:0, t:'Мнения юрсоветников министерств должны быть необязательными для министров.'},
+  {a:'JUD', id:'JUD06', r:1, t:'Генпрокурор должен быть более независимым, чем сейчас.'},
+  {a:'JUD', id:'JUD07', r:1, t:'Билль о правах надо жёстко закрепить от простого большинства.'},
+  {a:'JUD', id:'JUD08', r:0, t:'Парламентский суверенитет важнее активного судебного контроля.'},
+  {a:'JUD', id:'JUD09', r:0, t:'Расследования в отношении премьер-министра следует приостанавливать на время каденции.'},
+  {a:'JUD', id:'JUD10', r:1, t:'Пропорциональную систему и низкий порог лучше сохранить.'},
+  {a:'JUD', id:'JUD11', r:1, t:'Прямые выборы судей — плохая идея для Израиля.'},
+  {a:'JUD', id:'JUD12', r:0, t:'Комиссия по назначениям должна давать избранным политикам больше влияния, чем судьям.'},
+  // ECO 12
+  {a:'ECO', id:'ECO01', r:0, t:'Снижение налогов и дерегуляция важнее расширения социальных программ.'},
+  {a:'ECO', id:'ECO02', r:1, t:'Минимальную зарплату следует повышать быстрее инфляции.'},
+  {a:'ECO', id:'ECO03', r:0, t:'Приватизация крупных госпредприятий принесёт больше пользы, чем вреда.'},
+  {a:'ECO', id:'ECO04', r:1, t:'Государству нужно ограничивать цены на базовые продукты.'},
+  {a:'ECO', id:'ECO05', r:0, t:'Усиление конкуренции в ритейле важнее защиты местных производителей.'},
+  {a:'ECO', id:'ECO06', r:1, t:'Налоги на ресурсную ренту нужно повышать.'},
+  {a:'ECO', id:'ECO07', r:0, t:'Сокращение льгот по НДС ради общего снижения ставки — разумный шаг.'},
+  {a:'ECO', id:'ECO08', r:1, t:'Усиление профсоюзов — благо для баланса на рынке труда.'},
+  {a:'ECO', id:'ECO09', r:0, t:'Приоритет жилья — массовая застройка и ускоренные разрешения, а не льготы покупателям.'},
+  {a:'ECO', id:'ECO10', r:0, t:'Иммиграция по дефицитным профессиям должна упрощаться.'},
+  {a:'ECO', id:'ECO11', r:1, t:'Ради «бесплатной корзины» допустимо поднять налоги на верхний дециль.'},
+  {a:'ECO', id:'ECO12', r:1, t:'Дефицит >3% ВВП допустим как инструмент антиспада.'},
+  // CIV 12
+  {a:'CIV', id:'CIV01', r:1, t:'Право на протест сохраняется и во время войны, кроме узких зон безопасности.'},
+  {a:'CIV', id:'CIV02', r:0, t:'Запрет акций по содержанию лозунгов — приемлемая мера.'},
+  {a:'CIV', id:'CIV03', r:0, t:'Платформы должны юридически отвечать за враждебную пропаганду.'},
+  {a:'CIV', id:'CIV04', r:1, t:'Статьи об «подстрекательстве» нужно трактовать максимально узко.'},
+  {a:'CIV', id:'CIV05', r:0, t:'Превентивные задержания в ЧП — оправданный инструмент.'},
+  {a:'CIV', id:'CIV06', r:1, t:'Равные семейные права ЛГБТ — базовая гражданская норма.'},
+  {a:'CIV', id:'CIV07', r:0, t:'Запрет иностранного финансирования НКО — приемлемая защита суверенитета.'},
+  {a:'CIV', id:'CIV08', r:0, t:'Расширение гражданского доступа к оружию — шаг в правильном направлении.'},
+  {a:'CIV', id:'CIV09', r:1, t:'Свобода вероисповедания должна защищаться даже при конфликте с «чувствами большинства».'},
+  {a:'CIV', id:'CIV10', r:0, t:'Криминализация клеветы — адекватный способ защиты репутации.'},
+  {a:'CIV', id:'CIV11', r:0, t:'Надзор спецслужб за мессенджерами в режиме постоянной угрозы — разумная цена безопасности.'},
+  {a:'CIV', id:'CIV12', r:1, t:'Закон должен защищать оскорбительную политическую речь.'},
+  // INT 12
+  {a:'INT', id:'INT01', r:1, t:'Все граждане обязаны служить: армия или гражданская служба, без религиозных исключений.'},
+  {a:'INT', id:'INT02', r:0, t:'Финансирование ешив не должно зависеть от службы или занятости.'},
+  {a:'INT', id:'INT03', r:1, t:'Арабским городам нужны целевые бюджеты с KPI и жёсткой отчётностью.'},
+  {a:'INT', id:'INT04', r:1, t:'Квоты для арабов и харедим в госсекторе — эффективный инструмент интеграции.'},
+  {a:'INT', id:'INT05', r:0, t:'Исключение для «учёных Торы» — важная часть еврейского характера государства.'},
+  {a:'INT', id:'INT06', r:0, t:'Минимальные стандарты (иврит, математика, английский) в любом типе школ достаточно; глубже вмешиваться не нужно.'},
+  {a:'INT', id:'INT07', r:0, t:'Религиозные города должны иметь право устанавливать собственные правила для образования и торговли.'},
+  {a:'INT', id:'INT08', r:0, t:'Разделение по секторам в образовании — нормально; интеграция классов не является задачей государства.'},
+  {a:'INT', id:'INT09', r:1, t:'Ускоренная натурализация/льготы за службу (для друзов/бедуинов и пр.) — справедливая дифференциация.'},
+  {a:'INT', id:'INT10', r:1, t:'Государство должно принуждать к изучению «ядра» программы во всех школах.'},
+  {a:'INT', id:'INT11', r:0, t:'Служба для женщин — личный выбор, а не обязанность.'},
+  {a:'INT', id:'INT12', r:1, t:'Инфраструктурные бюджеты должны приоритизировать «слабые» сектора и периферию, даже в ущерб центру.'},
+];
+
+// Party anchors (rough v0.1)
+const PARTIES = [
+  {n:'Ликуд', v:{SEC:60, REL:20, JUD:40, ECO:20, CIV:20, INT:20}},
+  {n:'Религиозный сионизм', v:{SEC:80, REL:70, JUD:60, ECO:20, CIV:40, INT:60}},
+  {n:'ШАС', v:{SEC:50, REL:80, JUD:50, ECO:-20, CIV:30, INT:70}},
+  {n:'Яадут ха-Тора', v:{SEC:40, REL:90, JUD:50, ECO:-10, CIV:20, INT:90}},
+  {n:'Нац. Единство (Ганц)', v:{SEC:40, REL:-20, JUD:-30, ECO:0, CIV:-10, INT:-30}},
+  {n:'Еш Атид', v:{SEC:20, REL:-40, JUD:-50, ECO:10, CIV:-40, INT:-60}},
+  {n:'Авода', v:{SEC:-10, REL:-60, JUD:-40, ECO:-40, CIV:-50, INT:-50}},
+  {n:'Мерец', v:{SEC:-40, REL:-80, JUD:-60, ECO:-30, CIV:-70, INT:-60}},
+  {n:'Наш дом Израиль', v:{SEC:60, REL:-50, JUD:-10, ECO:30, CIV:10, INT:-50}},
+  {n:'Хадаш‑Тааль', v:{SEC:-70, REL:-40, JUD:-60, ECO:-60, CIV:-50, INT:-40}},
+  {n:'Раам', v:{SEC:-30, REL:30, JUD:-20, ECO:-20, CIV:-10, INT:-20}},
+];
+
+// ---------- State ----------
+const PER_SECTION = 12;
+const sections = [
+  {code:'SEC', title:'Безопасность и границы'},
+  {code:'REL', title:'Религия и государство'},
+  {code:'JUD', title:'Судебная власть и строй'},
+  {code:'ECO', title:'Экономика'},
+  {code:'CIV', title:'Гражданские свободы'},
+  {code:'INT', title:'Интеграция и служба'},
+];
+let currentSection = 0;
+const answers = {}; // id -> 1..7
+
+// ---------- UI ----------
+const qContainer = document.getElementById('qContainer');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const progBar = document.getElementById('progBar');
+const countEl = document.getElementById('count');
+const secIdxEl = document.getElementById('secIdx');
+
+function renderSection(){
+  const sec = sections[currentSection].code;
+  const items = Q.filter(q=>q.a===sec);
+  qContainer.innerHTML = `<h3 style="margin:0 0 6px">${sections[currentSection].title}</h3>
+    <div class="muted">Отвечайте по шкале 1–7</div>`;
+  items.forEach(q=>{
+    const val = answers[q.id] || 0;
+    const row = document.createElement('div');
+    row.className = 'card';
+    row.innerHTML = `
+      <div class="qtext">${q.t}</div>
+      <div class="likert" role="group" aria-label="Шкала для ${q.id}">
+        ${[1,2,3,4,5,6,7].map(v=>`<button data-q="${q.id}" data-v="${v}" class="${val===v?'sel':''}">${v}</button>`).join('')}
+      </div>
+      <div class="muted">ID: ${q.id}${q.r? ' · реверс':''}</div>
+    `;
+    qContainer.appendChild(row);
+  });
+  // Buttons
+  prevBtn.disabled = currentSection===0;
+  nextBtn.textContent = currentSection===sections.length-1 ? 'Завершить' : 'Далее →';
+  secIdxEl.textContent = (currentSection+1).toString();
+  bindLikerts();
+  updateProgress();
+}
+function bindLikerts(){
+  qContainer.querySelectorAll('.likert button').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      const qid = btn.dataset.q;
+      const v = parseInt(btn.dataset.v,10);
+      answers[qid] = v;
+      // toggle group
+      const group = btn.parentElement.querySelectorAll('button');
+      group.forEach(b=>b.classList.toggle('sel', b===btn));
+      updateProgress();
+    });
+  });
+}
+function updateProgress(){
+  const answered = Object.keys(answers).length;
+  countEl.textContent = answered;
+  const pct = Math.round((answered/Q.length)*100);
+  progBar.style.width = pct + '%';
+  // If complete, compute
+  if(answered===Q.length) computeAndRender();
+}
+
+prevBtn.addEventListener('click', ()=>{
+  if(currentSection>0){ currentSection--; renderSection(); }
+});
+nextBtn.addEventListener('click', ()=>{
+  if(currentSection<sections.length-1){ currentSection++; renderSection(); }
+  else { // finished
+    computeAndRender(true);
+    document.getElementById('aside').scrollIntoView({behavior:'smooth'});
+  }
+});
+
+// ---------- Scoring ----------
+function scoreAxis(axisCode){
+  const qs = Q.filter(q=>q.a===axisCode);
+  let sum = 0, cnt=0;
+  for(const q of qs){
+    const raw = answers[q.id];
+    if(!raw) continue;
+    let v = raw - 4; // -3..+3
+    if(q.r) v = -v;  // reverse
+    sum += v; cnt++;
+  }
+  const mean = cnt? (sum/cnt) : 0;
+  const scaled = (mean/3)*100; // -100..+100
+  return Math.max(-100, Math.min(100, Math.round(scaled)));
+}
+
+function computeXY(sc){
+  // Simple projection from earlier recipe
+  const X = ((sc.CIV + (-sc.REL) + (-sc.JUD) + sc.ECO) / 4).toFixed(1);
+  const Y = ((sc.SEC + (-sc.INT)) / 2).toFixed(1);
+  return {X, Y};
+}
+
+function summaryText(sc){
+  // threshold-based descriptions
+  function bucket(v,pos,neg){ if(v>=33) return pos; if(v<=-33) return neg; return 'смешанная позиция'; }
+  const lines = [
+    `Безопасность/границы: ${bucket(sc.SEC,'ястреб','компромисс/дипломатия')}.`,
+    `Религия‑государство: ${bucket(sc.REL,'галахичность в публичной сфере','строгая светскость')}.`,
+    `Судебная власть: ${bucket(sc.JUD,'суверенитет кнессета','сильный суд/контрвес')}.`,
+    `Экономика: ${bucket(sc.ECO,'рынок/дерегуляция','перераспределение/госсектор')}.`,
+    `Гражданские свободы: ${bucket(sc.CIV,'порядок/безопасность','индивидуальные свободы')}.`,
+    `Интеграция/служба: ${bucket(sc.INT,'исключения/автономии','всеобщая служба/интеграция')}.`
+  ];
+  return lines.join(' ');
+}
+
+function distance(a,b){ // Euclidean in 6D
+  const dims=['SEC','REL','JUD','ECO','CIV','INT'];
+  let s=0; for(const d of dims){ const dv=(a[d]-b[d]); s+=dv*dv; } return Math.sqrt(s);
+}
+function closestParties(sc){
+  const you = {SEC:sc.SEC, REL:sc.REL, JUD:sc.JUD, ECO:sc.ECO, CIV:sc.CIV, INT:sc.INT};
+  const withD = PARTIES.map(p=>{
+    const d = distance(you, p.v);
+    // similarity heuristic: 1 - (d / maxD), where maxD for six dims each 200 range -> sqrt(6*200^2)=~489.9
+    const sim = Math.max(0, 1 - d/490);
+    return {name:p.n, dist:d, sim:sim};
+  }).sort((x,y)=>x.dist - y.dist);
+  return withD.slice(0,5);
+}
+
+function computeAndRender(force=false){
+  const sc = {};
+  for(const a of axes){ sc[a.code] = scoreAxis(a.code); }
+  const allAnswered = Object.keys(answers).length===Q.length;
+  if(!allAnswered && !force) return;
+
+  // Bars
+  const axisBars = document.getElementById('axisBars');
+  axisBars.innerHTML = '';
+  for(const a of axes){
+    const v = sc[a.code];
+    const pct = (v+100)/2; // 0..100
+    const bar = document.createElement('div');
+    bar.style.margin = '8px 0';
+    bar.innerHTML = `
+      <div class="muted">${a.name} <span style="float:right;color:#9fb0c9">${a.neg} ↔ ${a.pos}</span></div>
+      <div class="axisbar"><div class="fill" style="width:${pct}%;"></div><div class="label">${v}</div></div>
+    `;
+    axisBars.appendChild(bar);
+  }
+
+  // Summary
+  document.getElementById('summary').textContent = summaryText(sc);
+
+  // Parties
+  const top = closestParties(sc);
+  const list = document.getElementById('partyList');
+  list.innerHTML='';
+  top.forEach((p,i)=>{
+    const el = document.createElement('div');
+    el.className='party';
+    el.innerHTML = `<div>${i+1}. ${p.name}</div><div class="pct">${Math.round(p.sim*100)}%</div>`;
+    list.appendChild(el);
+  });
+
+  // XY
+  const xy = computeXY(sc);
+  document.getElementById('xyOut').textContent = `X=${xy.X}, Y=${xy.Y} (чем выше X — тем больше «индивидуальная свобода/рынок», чем выше Y — «ястреб»).`;
+
+  // Toggle
+  document.getElementById('preResult').style.display='none';
+  document.getElementById('result').style.display='block';
+}
+
+// init
+renderSection();
+</script>
+</body>
+</html>
